@@ -1,0 +1,1032 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Clinic Queue — Demo</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:#0B1120;min-height:100vh;color:#0f172a;}
+
+/* ── TOP CONTROLS ── */
+.top-bar{display:flex;align-items:center;justify-content:center;padding:18px 20px 12px;gap:16px;flex-wrap:wrap;}
+.app-brand{display:flex;align-items:center;gap:10px;}
+.brand-dot{width:10px;height:10px;border-radius:50%;background:#3B82F6;}
+.brand-name{font-size:13px;font-weight:800;color:#475569;letter-spacing:0.5px;}
+.mode-toggle{display:flex;background:rgba(255,255,255,0.06);border-radius:14px;padding:5px;gap:5px;border:1px solid rgba(255,255,255,0.08);}
+.mode-btn{padding:10px 24px;border-radius:10px;border:none;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;transition:all 0.2s;color:#64748b;background:transparent;}
+.mode-btn.active{background:#fff;color:#0f172a;box-shadow:0 2px 8px rgba(0,0,0,0.15);}
+.clock-pill{background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:20px;padding:6px 14px;font-size:12px;font-weight:700;color:#475569;font-variant-numeric:tabular-nums;}
+
+/* ── PATIENT PHONE ── */
+.patient-panel{display:flex;justify-content:center;padding:0 16px 28px;gap:24px;align-items:flex-start;flex-wrap:wrap;}
+.phone-wrap{display:flex;flex-direction:column;align-items:center;gap:10px;}
+.phone-label{font-size:10px;font-weight:700;color:#334155;letter-spacing:1.2px;text-transform:uppercase;}
+.device{width:375px;height:740px;background:#fff;border-radius:44px;overflow:hidden;position:relative;border:8px solid #1e293b;box-shadow:0 0 0 2px #334155,0 40px 100px rgba(0,0,0,0.6);flex-shrink:0;}
+.notif-tray{position:absolute;top:52px;left:10px;right:10px;z-index:999;display:flex;flex-direction:column;gap:6px;pointer-events:none;}
+.notif{background:rgba(15,23,42,0.96);backdrop-filter:blur(12px);border-radius:18px;padding:12px 14px;display:flex;align-items:flex-start;gap:10px;transform:translateY(-130px) scale(0.92);opacity:0;transition:all 0.45s cubic-bezier(0.34,1.56,0.64,1);pointer-events:all;border:1px solid rgba(255,255,255,0.1);}
+.notif.show{transform:translateY(0) scale(1);opacity:1;}
+.notif-ico{width:32px;height:32px;border-radius:10px;background:#3B82F6;display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0;}
+.notif-app{font-size:9px;font-weight:800;color:#60A5FA;letter-spacing:1px;text-transform:uppercase;margin-bottom:1px;}
+.notif-title{font-size:12px;font-weight:700;color:#fff;margin-bottom:1px;}
+.notif-body{font-size:11px;color:#94a3b8;line-height:1.4;}
+
+/* ── SCREEN BASE ── */
+.screen{position:absolute;inset:0;display:none;flex-direction:column;background:#F8FAFC;overflow:hidden;}
+.screen.active{display:flex;}
+.screen.slide-in{animation:slideIn 0.28s cubic-bezier(0.4,0,0.2,1);}
+.screen.slide-back{animation:slideBack 0.28s cubic-bezier(0.4,0,0.2,1);}
+@keyframes slideIn{from{transform:translateX(100%);opacity:0}to{transform:translateX(0);opacity:1}}
+@keyframes slideBack{from{transform:translateX(-40px);opacity:0}to{transform:translateX(0);opacity:1}}
+.sbar{height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;flex-shrink:0;}
+.sbar-time{font-size:15px;font-weight:800;font-variant-numeric:tabular-nums;}
+.sbar-icons{display:flex;align-items:center;gap:5px;font-size:12px;}
+.scroll{flex:1;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;}
+.scroll::-webkit-scrollbar{display:none;}
+.navrow{height:54px;display:flex;align-items:center;padding:0 16px;gap:12px;flex-shrink:0;}
+.back-btn{width:36px;height:36px;border-radius:12px;background:#F1F5F9;border:none;cursor:pointer;font-size:18px;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:background 0.15s;}
+.back-btn:active{background:#E2E8F0;}
+.nav-title{font-size:17px;font-weight:700;color:#0f172a;}
+.bnav{height:70px;background:#fff;border-top:1px solid #F1F5F9;display:flex;align-items:center;justify-content:space-around;flex-shrink:0;padding:0 8px;}
+.bni{display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;padding:8px 14px;border-radius:12px;transition:background 0.15s;}
+.bni:active{background:#F1F5F9;}
+.bni.on{background:#EFF6FF;}
+.bni-ic{font-size:20px;}
+.bni-lb{font-size:10px;font-weight:700;color:#94a3b8;}
+.bni.on .bni-lb{color:#3B82F6;}
+
+/* ── SHARED COMPONENTS ── */
+.btn-blue{width:100%;background:#3B82F6;border:none;border-radius:16px;padding:17px;color:#fff;font-size:16px;font-weight:700;cursor:pointer;font-family:inherit;transition:all 0.15s;letter-spacing:0.2px;}
+.btn-blue:active{transform:scale(0.98);opacity:0.9;}
+.btn-blue:disabled{opacity:0.4;cursor:not-allowed;}
+.btn-green{width:100%;background:#10B981;border:none;border-radius:16px;padding:16px;color:#fff;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit;transition:all 0.15s;}
+.btn-green:active{transform:scale(0.98);}
+.btn-outline{width:100%;background:#fff;border:2px solid #E2E8F0;border-radius:16px;padding:15px;color:#0f172a;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;display:flex;align-items:center;justify-content:center;gap:8px;transition:all 0.15s;}
+.btn-outline:active{background:#F8FAFC;}
+.inp{width:100%;border:2px solid #E2E8F0;border-radius:14px;padding:15px 16px;font-size:16px;color:#0f172a;font-family:inherit;outline:none;background:#fff;transition:border-color 0.2s;}
+.inp:focus{border-color:#3B82F6;}
+.lbl{font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:8px;display:block;}
+.card{background:#fff;border-radius:20px;border:1px solid #E2E8F0;padding:18px;margin:0 16px;}
+.stat-row{display:flex;gap:10px;padding:0 16px;}
+.stat-box{flex:1;background:#fff;border-radius:16px;padding:14px 10px;border:1px solid #E2E8F0;text-align:center;}
+.stat-num{font-family:'Nunito',sans-serif;font-size:26px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums;}
+.stat-lbl{font-size:10px;color:#64748b;font-weight:600;margin-top:4px;}
+.info-pill{background:#EFF6FF;border:1px solid #BFDBFE;border-radius:14px;padding:13px 16px;display:flex;align-items:center;gap:10px;font-size:13px;color:#1D4ED8;margin:12px 16px 0;}
+.section-title{font-size:15px;font-weight:700;color:#0f172a;padding:16px 16px 10px;}
+.divider{height:1px;background:#F1F5F9;margin:0 16px;}
+
+/* ── WELCOME SCREEN ── */
+#s-welcome{background:linear-gradient(165deg,#0B1120 0%,#0F2448 55%,#0B1120 100%);}
+#s-welcome .sbar-time,#s-welcome .sbar-icons{color:#fff;}
+
+/* ── OTP BOXES ── */
+.otp-wrap{display:flex;gap:12px;justify-content:center;margin:12px 0;}
+.otp-box{width:58px;height:64px;border:2.5px solid #E2E8F0;border-radius:16px;font-size:24px;font-weight:800;text-align:center;color:#0f172a;background:#fff;outline:none;transition:all 0.2s;font-family:'Nunito',sans-serif;}
+.otp-box:focus{border-color:#3B82F6;background:#EFF6FF;}
+.otp-box.filled{border-color:#10B981;background:#ECFDF5;}
+
+/* ── TRACKER PULSE ── */
+.live-badge{display:inline-flex;align-items:center;gap:5px;background:rgba(239,68,68,0.15);border:1px solid rgba(239,68,68,0.3);border-radius:20px;padding:3px 10px;font-size:11px;font-weight:700;color:#EF4444;}
+.live-dot{width:6px;height:6px;border-radius:50%;background:#EF4444;animation:pulse 1.5s infinite;}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.5;transform:scale(0.8)}}
+.token-big{font-family:'Nunito',sans-serif;font-size:64px;font-weight:900;color:#fff;line-height:1;font-variant-numeric:tabular-nums;}
+.progress-wrap{padding:0 16px;}
+.prog-labels{display:flex;justify-content:space-between;margin-bottom:8px;}
+.prog-lbl{font-size:12px;color:#64748b;font-weight:500;}
+.prog-val{font-size:12px;font-weight:700;color:#3B82F6;}
+.prog-track{height:10px;background:#E2E8F0;border-radius:20px;overflow:hidden;}
+.prog-fill{height:100%;background:linear-gradient(90deg,#3B82F6,#06B6D4);border-radius:20px;transition:width 0.9s cubic-bezier(0.4,0,0.2,1);}
+.q-row{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid #F8FAFC;}
+.q-row:last-child{border-bottom:none;}
+.q-num{width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-family:'Nunito',sans-serif;font-size:15px;font-weight:900;flex-shrink:0;}
+.q-info{flex:1;}
+.q-name{font-size:14px;font-weight:600;color:#0f172a;}
+.q-sub{font-size:11px;color:#94a3b8;margin-top:1px;}
+.q-status{font-size:11px;font-weight:700;}
+
+/* ── PROFILE SCREEN ── */
+.profile-header{background:linear-gradient(160deg,#0F172A,#1e3a5f);padding:24px 20px 32px;}
+.avatar-circle{width:70px;height:70px;border-radius:22px;background:#3B82F6;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:800;color:#fff;margin-bottom:12px;font-family:'Nunito',sans-serif;}
+.profile-name{font-size:20px;font-weight:800;color:#fff;margin-bottom:2px;}
+.profile-sub{font-size:13px;color:#94a3b8;}
+.menu-item{display:flex;align-items:center;gap:14px;padding:15px 18px;border-bottom:1px solid #F8FAFC;cursor:pointer;transition:background 0.15s;}
+.menu-item:active{background:#F8FAFC;}
+.menu-item:last-child{border-bottom:none;}
+.menu-icon{width:38px;height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;}
+.menu-text{flex:1;}
+.menu-label{font-size:14px;font-weight:600;color:#0f172a;}
+.menu-sub{font-size:12px;color:#94a3b8;margin-top:1px;}
+.menu-arrow{color:#C0CADC;font-size:16px;}
+.badge-pill{font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;}
+
+/* ── HISTORY SCREEN ── */
+.hist-item{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid #F8FAFC;cursor:pointer;}
+.hist-token{width:48px;height:48px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-family:'Nunito',sans-serif;font-size:17px;font-weight:900;flex-shrink:0;}
+.hist-info{flex:1;}
+.hist-clinic{font-size:14px;font-weight:600;color:#0f172a;}
+.hist-date{font-size:12px;color:#94a3b8;margin-top:2px;}
+.hist-badge{font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;}
+
+/* ── DOCTOR DASHBOARD ── */
+.doc-panel{display:none;padding:0 20px 28px;}
+.doc-panel.active{display:block;}
+.doc-shell{background:#fff;border-radius:20px;overflow:hidden;border:1px solid #E2E8F0;display:flex;flex-direction:column;height:calc(100vh - 120px);min-height:600px;max-height:900px;}
+.doc-topbar{height:58px;background:#0B1120;display:flex;align-items:center;padding:0 22px;gap:14px;flex-shrink:0;}
+.doc-logo{font-family:'Nunito',sans-serif;font-size:16px;font-weight:900;color:#fff;flex:1;display:flex;align-items:center;gap:8px;}
+.doc-logo-dot{width:8px;height:8px;border-radius:50%;background:#3B82F6;}
+.doc-logo span{color:#60A5FA;}
+.doc-clinic-lbl{font-size:12px;color:#475569;font-weight:600;}
+.doc-tb-right{display:flex;align-items:center;gap:10px;}
+.notif-btn{position:relative;width:34px;height:34px;border-radius:10px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:15px;}
+.notif-dot{position:absolute;top:4px;right:4px;width:8px;height:8px;border-radius:50%;background:#EF4444;border:2px solid #0B1120;}
+.doc-avatar{width:34px;height:34px;background:#3B82F6;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#fff;font-family:'Nunito',sans-serif;}
+.doc-body{display:flex;flex:1;overflow:hidden;min-height:0;}
+.doc-sidebar{width:192px;background:#F8FAFC;border-right:1px solid #E2E8F0;padding:18px 12px;display:flex;flex-direction:column;flex-shrink:0;overflow-y:auto;overflow-x:hidden;}
+.doc-sidebar::-webkit-scrollbar{display:none;}
+.doc-nav-group{margin-bottom:4px;}
+.doc-nav-lbl{font-size:9px;font-weight:800;color:#94a3b8;letter-spacing:1.2px;text-transform:uppercase;padding:6px 10px 4px;}
+.doc-si{display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:11px;cursor:pointer;margin-bottom:2px;font-size:13px;font-weight:700;color:#64748b;transition:all 0.15s;}
+.doc-si.on{background:#EFF6FF;color:#3B82F6;}
+.doc-si:hover:not(.on){background:#F1F5F9;color:#374151;}
+.doc-si-ic{font-size:16px;width:22px;text-align:center;flex-shrink:0;}
+.doc-si-badge{margin-left:auto;background:#EF4444;color:#fff;border-radius:20px;padding:1px 7px;font-size:10px;font-weight:800;}
+.doc-user-card{margin-top:auto;background:#EFF6FF;border-radius:12px;padding:12px;border:1px solid #BFDBFE;flex-shrink:0;}
+.doc-user-name{font-size:12px;font-weight:800;color:#1D4ED8;}
+.doc-user-role{font-size:10px;color:#64748b;margin-top:1px;}
+.doc-main{flex:1;overflow-y:auto;overflow-x:hidden;padding:18px;background:#F4F6FB;min-width:0;}
+.doc-main::-webkit-scrollbar{width:4px;}
+.doc-main::-webkit-scrollbar-thumb{background:#E2E8F0;border-radius:4px;}
+.doc-view{display:none;}
+.doc-view.active{display:block;}
+
+/* ── DOCTOR — DASHBOARD VIEW ── */
+.serving-card{background:#0B1120;border-radius:18px;padding:22px 24px;display:flex;align-items:center;gap:20px;margin-bottom:16px;border:1px solid rgba(255,255,255,0.06);}
+.sc-left{flex:1;min-width:0;}
+.sc-label{font-size:10px;color:#475569;font-weight:800;letter-spacing:1px;text-transform:uppercase;margin-bottom:4px;}
+.sc-token{font-family:'Nunito',sans-serif;font-size:56px;font-weight:900;color:#fff;line-height:1;font-variant-numeric:tabular-nums;}
+.sc-name{font-size:15px;font-weight:700;color:#60A5FA;margin-top:4px;}
+.sc-sub{font-size:11px;color:#334155;margin-top:3px;}
+.sc-actions{display:flex;flex-direction:column;gap:8px;flex-shrink:0;}
+.btn-call{background:#3B82F6;border:none;border-radius:12px;padding:11px 18px;color:#fff;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap;transition:all 0.15s;}
+.btn-call:active{opacity:0.85;transform:scale(0.97);}
+.btn-skip{background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);border-radius:12px;padding:11px 18px;color:#64748b;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;transition:all 0.15s;}
+.btn-skip:active{background:rgba(255,255,255,0.1);}
+.doc-stats-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:16px;}
+.dstat{background:#fff;border-radius:14px;padding:14px;border:1px solid #E2E8F0;text-align:center;}
+.dstat-num{font-family:'Nunito',sans-serif;font-size:26px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums;}
+.dstat-lbl{font-size:10px;color:#64748b;font-weight:600;margin-top:4px;}
+.next-cards-row{display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap;}
+.nc{background:#fff;border-radius:14px;padding:14px 16px;border:1px solid #E2E8F0;text-align:center;position:relative;min-width:88px;}
+.nc.next{border:2px solid #3B82F6;}
+.nc-top-badge{position:absolute;top:-8px;left:50%;transform:translateX(-50%);background:#3B82F6;color:#fff;font-size:9px;font-weight:800;padding:2px 9px;border-radius:20px;white-space:nowrap;letter-spacing:0.5px;}
+.nc-num{font-family:'Nunito',sans-serif;font-size:22px;font-weight:900;color:#0f172a;font-variant-numeric:tabular-nums;}
+.nc-name{font-size:11px;color:#64748b;font-weight:600;margin-top:3px;}
+.doc-section-title{font-size:13px;font-weight:800;color:#0f172a;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;}
+.doc-section-title span{font-size:11px;font-weight:600;color:#94a3b8;}
+.qtbl-wrap{background:#fff;border-radius:14px;border:1px solid #E2E8F0;overflow:hidden;margin-bottom:16px;}
+.qtbl{width:100%;border-collapse:collapse;table-layout:fixed;}
+.qtbl th{text-align:left;font-size:10px;font-weight:800;color:#64748b;letter-spacing:0.6px;text-transform:uppercase;padding:11px 14px;background:#F8FAFC;border-bottom:1px solid #E2E8F0;}
+.qtbl td{padding:12px 14px;border-bottom:1px solid #F8FAFC;font-size:13px;color:#0f172a;vertical-align:middle;}
+.qtbl td.tok{font-family:'Nunito',sans-serif;font-weight:900;font-size:15px;color:#0f172a;}
+.qtbl tr:last-child td{border-bottom:none;}
+.qtbl tr:hover td{background:#FAFBFD;}
+.tstatus{display:inline-block;padding:3px 10px;border-radius:20px;font-size:10px;font-weight:800;}
+.tstatus.wait{background:#FEF3C7;color:#D97706;}
+.tstatus.next{background:#DBEAFE;color:#1D4ED8;}
+.tstatus.done{background:#DCFCE7;color:#15803D;}
+.tstatus.skip{background:#FCE7F3;color:#9D174D;}
+.btn-sm{border:none;border-radius:8px;padding:6px 12px;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;transition:all 0.15s;}
+.btn-sm.blue{background:#3B82F6;color:#fff;}
+.btn-sm.gray{background:#F1F5F9;color:#64748b;}
+.btn-sm:active{opacity:0.85;}
+
+/* ── DOCTOR — ANALYTICS VIEW ── */
+.chart-bar-wrap{display:flex;align-items:flex-end;gap:8px;height:120px;padding:0 0 8px;}
+.chart-bar-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;}
+.chart-bar{width:100%;border-radius:6px 6px 0 0;background:#3B82F6;transition:height 0.6s ease;min-height:4px;}
+.chart-bar.light{background:#BFDBFE;}
+.chart-bar-lbl{font-size:10px;font-weight:600;color:#94a3b8;}
+.chart-bar-val{font-size:10px;font-weight:700;color:#3B82F6;}
+.analytic-card{background:#fff;border-radius:14px;border:1px solid #E2E8F0;padding:16px;margin-bottom:12px;}
+.analytic-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #F8FAFC;}
+.analytic-row:last-child{border-bottom:none;}
+.analytic-key{font-size:13px;color:#64748b;}
+.analytic-val{font-size:13px;font-weight:700;color:#0f172a;}
+.rating-stars{color:#F59E0B;font-size:16px;letter-spacing:2px;}
+
+/* ── DOCTOR — QUEUE LIST VIEW ── */
+.filter-tabs{display:flex;gap:6px;margin-bottom:14px;}
+.ftab{padding:6px 14px;border-radius:20px;border:1px solid #E2E8F0;font-size:12px;font-weight:700;cursor:pointer;background:#fff;color:#64748b;transition:all 0.15s;}
+.ftab.on{background:#3B82F6;color:#fff;border-color:#3B82F6;}
+
+/* ── DOCTOR — SETTINGS VIEW ── */
+.settings-section{background:#fff;border-radius:14px;border:1px solid #E2E8F0;overflow:hidden;margin-bottom:12px;}
+.settings-item{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid #F8FAFC;}
+.settings-item:last-child{border-bottom:none;}
+.settings-icon{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0;}
+.settings-text{flex:1;}
+.settings-label{font-size:14px;font-weight:600;color:#0f172a;}
+.settings-sub{font-size:12px;color:#94a3b8;margin-top:1px;}
+.toggle{width:44px;height:24px;border-radius:20px;background:#E2E8F0;border:none;cursor:pointer;position:relative;transition:background 0.2s;flex-shrink:0;}
+.toggle.on{background:#3B82F6;}
+.toggle::after{content:'';position:absolute;width:18px;height:18px;border-radius:50%;background:#fff;top:3px;left:3px;transition:left 0.2s;box-shadow:0 1px 3px rgba(0,0,0,0.15);}
+.toggle.on::after{left:23px;}
+
+/* ── DOCTOR NOTIFICATIONS ── */
+.doc-notif-tray{position:fixed;top:20px;right:20px;z-index:9999;display:flex;flex-direction:column;gap:8px;pointer-events:none;width:300px;}
+.doc-notif{background:rgba(11,17,32,0.96);backdrop-filter:blur(12px);border-radius:16px;padding:14px 16px;display:flex;align-items:flex-start;gap:11px;transform:translateX(140%);opacity:0;transition:all 0.45s cubic-bezier(0.34,1.56,0.64,1);pointer-events:all;border:1px solid rgba(255,255,255,0.1);}
+.doc-notif.show{transform:translateX(0);opacity:1;}
+.dn-ico{width:32px;height:32px;border-radius:10px;background:#3B82F6;display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0;}
+.dn-app{font-size:9px;font-weight:800;color:#60A5FA;letter-spacing:1px;text-transform:uppercase;margin-bottom:1px;}
+.dn-title{font-size:13px;font-weight:700;color:#fff;margin-bottom:1px;}
+.dn-body{font-size:11px;color:#94a3b8;line-height:1.4;}
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="top-bar">
+  <div class="app-brand">
+    <div class="brand-dot"></div>
+    <div class="brand-name">Smart Clinic Queue — Demo</div>
+  </div>
+  <div class="mode-toggle">
+    <button class="mode-btn active" onclick="setMode('patient')">📱 Patient App</button>
+    <button class="mode-btn" onclick="setMode('doctor')">🖥️ Doctor Dashboard</button>
+  </div>
+  <div class="clock-pill" id="top-clock">9:41 AM</div>
+</div>
+
+<!-- ══════════════════════ PATIENT PANEL ══════════════════════ -->
+<div class="patient-panel" id="patient-panel">
+  <div class="phone-wrap">
+    <div class="phone-label">Patient View</div>
+    <div class="device">
+      <div class="notif-tray" id="p-notif"></div>
+
+      <!-- S1: WELCOME -->
+      <div class="screen active" id="s-welcome" style="background:linear-gradient(165deg,#0B1120 0%,#0F2448 55%,#0B1120 100%);">
+        <div class="sbar"><span class="sbar-time" style="color:#fff;" id="sbar-time-w">9:41</span><div class="sbar-icons" style="color:#fff;"><span>●●●</span><span style="font-size:10px;">WiFi</span><span>🔋</span></div></div>
+        <div class="scroll" style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px 24px;text-align:center;">
+          <div style="width:88px;height:88px;background:linear-gradient(135deg,#3B82F6,#06B6D4);border-radius:28px;display:flex;align-items:center;justify-content:center;font-size:38px;margin-bottom:22px;box-shadow:0 16px 48px rgba(59,130,246,0.4);">🏥</div>
+          <div style="font-family:'Nunito',sans-serif;font-size:30px;font-weight:900;color:#fff;line-height:1.2;margin-bottom:10px;">Smart Clinic<br>Queue</div>
+          <div style="font-size:14px;color:#94a3b8;line-height:1.65;margin-bottom:32px;">Skip waiting in long lines. Book your spot,<br>track live, get notified before your turn.</div>
+          <div style="display:flex;flex-direction:column;gap:10px;width:100%;margin-bottom:36px;">
+            <div style="background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.12);border-radius:14px;padding:13px 16px;display:flex;align-items:center;gap:12px;text-align:left;">
+              <span style="font-size:20px;width:30px;text-align:center;">⚡</span>
+              <div><div style="font-size:13px;font-weight:700;color:#fff;margin-bottom:1px;">Instant Booking</div><div style="font-size:12px;color:#94a3b8;">Get a token in under 30 seconds</div></div>
+            </div>
+            <div style="background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.12);border-radius:14px;padding:13px 16px;display:flex;align-items:center;gap:12px;text-align:left;">
+              <span style="font-size:20px;width:30px;text-align:center;">📡</span>
+              <div><div style="font-size:13px;font-weight:700;color:#fff;margin-bottom:1px;">Live Queue Tracking</div><div style="font-size:12px;color:#94a3b8;">Watch your position update in real‑time</div></div>
+            </div>
+            <div style="background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.12);border-radius:14px;padding:13px 16px;display:flex;align-items:center;gap:12px;text-align:left;">
+              <span style="font-size:20px;width:30px;text-align:center;">🔔</span>
+              <div><div style="font-size:13px;font-weight:700;color:#fff;margin-bottom:1px;">Smart Notifications</div><div style="font-size:12px;color:#94a3b8;">Alerted 2 patients before your turn</div></div>
+            </div>
+          </div>
+          <button class="btn-blue" onclick="goScreen('s-login','in')">Get Started →</button>
+          <div style="margin-top:14px;font-size:12px;color:#334155;">Powered by Smart Clinic Queue v2.0</div>
+        </div>
+      </div>
+
+      <!-- S2: LOGIN -->
+      <div class="screen" id="s-login">
+        <div class="sbar" style="background:#F8FAFC;"><span class="sbar-time" style="color:#0f172a;" id="sbar-time-l">9:41</span><div class="sbar-icons" style="color:#0f172a;"><span>●●●</span></div></div>
+        <div class="navrow"><button class="back-btn" onclick="goScreen('s-welcome','back')">←</button><span class="nav-title">Login</span></div>
+        <div class="scroll" style="padding:12px 16px;">
+          <div style="background:#3B82F6;border-radius:20px;padding:22px;text-align:center;margin-bottom:22px;">
+            <div style="font-size:32px;margin-bottom:8px;">🏥</div>
+            <div style="font-size:18px;font-weight:800;color:#fff;margin-bottom:3px;">Dr Sharma Clinic</div>
+            <div style="font-size:12px;color:rgba(255,255,255,0.8);">Nashik · Mon–Sat · 9:00am – 6:00pm</div>
+            <div style="margin-top:10px;background:rgba(255,255,255,0.15);border-radius:20px;padding:4px 12px;display:inline-block;font-size:11px;font-weight:700;color:#fff;">🟢 Open Now</div>
+          </div>
+          <div class="lbl">Mobile Number</div>
+          <div style="display:flex;gap:8px;margin-bottom:6px;">
+            <div style="width:72px;border:2px solid #E2E8F0;border-radius:14px;padding:15px 8px;font-size:14px;font-weight:700;color:#0f172a;background:#fff;text-align:center;flex-shrink:0;">+91</div>
+            <input class="inp" id="ph-input" type="tel" placeholder="98765 43210" maxlength="10" oninput="chkPhone()" style="flex:1;">
+          </div>
+          <div style="font-size:12px;color:#94a3b8;margin-bottom:22px;">We'll send a 4‑digit OTP to verify</div>
+          <button class="btn-blue" id="send-otp-btn" onclick="goScreen('s-otp','in')" disabled>Send OTP</button>
+          <div style="text-align:center;margin-top:14px;">
+            <span style="font-size:12px;color:#94a3b8;cursor:pointer;" onclick="goScreen('s-home','in');pnotif('✅','Login Successful','Welcome back, Rahul Deshmukh')">Skip for Demo →</span>
+          </div>
+          <div style="height:20px;"></div>
+        </div>
+      </div>
+
+      <!-- S3: OTP -->
+      <div class="screen" id="s-otp">
+        <div class="sbar" style="background:#F8FAFC;"><span class="sbar-time" style="color:#0f172a;">9:41</span></div>
+        <div class="navrow"><button class="back-btn" onclick="goScreen('s-login','back')">←</button><span class="nav-title">Verify OTP</span></div>
+        <div class="scroll" style="padding:20px 16px;">
+          <div style="text-align:center;padding:16px 0 28px;">
+            <div style="font-size:52px;margin-bottom:12px;">📲</div>
+            <div style="font-size:18px;font-weight:800;color:#0f172a;margin-bottom:6px;">Check your SMS</div>
+            <div style="font-size:13px;color:#64748b;line-height:1.5;">OTP sent to <strong>+91 98765 43210</strong><br><span style="color:#3B82F6;font-weight:700;">Demo OTP: 1 2 3 4</span></div>
+          </div>
+          <div class="lbl" style="text-align:center;">Enter 4‑digit OTP</div>
+          <div class="otp-wrap">
+            <input class="otp-box" id="otp1" type="tel" maxlength="1" oninput="otpMove(this,'otp2')">
+            <input class="otp-box" id="otp2" type="tel" maxlength="1" oninput="otpMove(this,'otp3')">
+            <input class="otp-box" id="otp3" type="tel" maxlength="1" oninput="otpMove(this,'otp4')">
+            <input class="otp-box" id="otp4" type="tel" maxlength="1" oninput="otpDone(this)">
+          </div>
+          <div style="text-align:center;font-size:12px;color:#64748b;margin:10px 0 24px;">Didn't receive? <span style="color:#3B82F6;font-weight:700;cursor:pointer;" onclick="pnotif('📱','OTP Resent','New code sent to your number')">Resend OTP</span></div>
+          <button class="btn-blue" id="verify-btn" onclick="doVerify()" disabled>Verify & Continue</button>
+          <div style="text-align:center;margin-top:14px;">
+            <span style="font-size:12px;color:#94a3b8;cursor:pointer;" onclick="goScreen('s-home','in');pnotif('✅','Login Successful','Welcome back, Rahul Deshmukh')">Skip for Demo →</span>
+          </div>
+          <div style="height:20px;"></div>
+        </div>
+      </div>
+
+      <!-- S4: HOME -->
+      <div class="screen" id="s-home">
+        <div class="sbar" style="background:#0B1120;"><span class="sbar-time" style="color:#fff;" id="sbar-home">9:41</span><div class="sbar-icons" style="color:#fff;font-size:11px;"><span>●●●</span><span>🔋</span></div></div>
+        <div class="scroll">
+          <!-- Header -->
+          <div style="background:#0B1120;padding:14px 18px 22px;border-radius:0 0 26px 26px;">
+            <div style="font-size:12px;color:#475569;margin-bottom:3px;">Good morning 👋</div>
+            <div style="font-size:20px;font-weight:800;color:#fff;margin-bottom:16px;">Rahul Deshmukh</div>
+            <div style="background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.1);border-radius:16px;padding:14px 16px;">
+              <div style="display:flex;align-items:center;gap:12px;">
+                <div style="width:42px;height:42px;background:#3B82F6;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;">🏥</div>
+                <div style="flex:1;min-width:0;">
+                  <div style="font-size:15px;font-weight:700;color:#fff;">Dr Sharma Clinic</div>
+                  <div style="font-size:11px;color:#64748b;">📍 Nashik, Maharashtra</div>
+                </div>
+                <div style="background:#10B981;border-radius:20px;padding:4px 11px;font-size:10px;font-weight:800;color:#fff;flex-shrink:0;">OPEN</div>
+              </div>
+            </div>
+          </div>
+          <!-- Live stats -->
+          <div class="stat-row" style="margin-top:14px;">
+            <div class="stat-box"><div class="stat-num" style="color:#3B82F6;" id="h-cur">24</div><div class="stat-lbl">Now Serving</div></div>
+            <div class="stat-box"><div class="stat-num" style="color:#10B981;" id="h-wait">6</div><div class="stat-lbl">In Queue</div></div>
+            <div class="stat-box"><div class="stat-num" style="color:#F59E0B;" id="h-wait-min">~5m</div><div class="stat-lbl">Avg Wait</div></div>
+          </div>
+          <!-- Quick actions -->
+          <div class="section-title">Quick Actions</div>
+          <div style="display:flex;gap:10px;padding:0 16px;">
+            <div style="flex:1;background:#3B82F6;border-radius:18px;padding:18px 14px;cursor:pointer;text-align:center;transition:all 0.15s;" onclick="goScreen('s-booking','in');pnotif('📋','Token Booked!','Your token #25 is confirmed')">
+              <div style="font-size:26px;margin-bottom:8px;">📋</div>
+              <div style="font-size:13px;font-weight:700;color:#fff;">Book Appointment</div>
+              <div style="font-size:11px;color:rgba(255,255,255,0.7);margin-top:2px;">Get token instantly</div>
+            </div>
+            <div style="flex:1;background:#fff;border-radius:18px;padding:18px 14px;cursor:pointer;text-align:center;border:1px solid #E2E8F0;transition:all 0.15s;" onclick="goScreen('s-tracker','in')">
+              <div style="font-size:26px;margin-bottom:8px;">📡</div>
+              <div style="font-size:13px;font-weight:700;color:#0f172a;">Track Queue</div>
+              <div style="font-size:11px;color:#94a3b8;margin-top:2px;">See live position</div>
+            </div>
+          </div>
+          <!-- Token flow -->
+          <div class="section-title">Live Token Flow</div>
+          <div class="card" style="margin-bottom:0;">
+            <div style="font-size:10px;font-weight:800;color:#94a3b8;letter-spacing:1px;text-transform:uppercase;margin-bottom:12px;">Queue snapshot</div>
+            <div style="display:flex;gap:7px;" id="h-tokens"></div>
+          </div>
+          <!-- Today's info -->
+          <div class="section-title">Clinic Info</div>
+          <div class="card" style="margin-bottom:16px;">
+            <div style="display:flex;gap:10px;margin-bottom:12px;">
+              <div style="flex:1;background:#F0FDF4;border-radius:12px;padding:12px;text-align:center;border:1px solid #BBF7D0;">
+                <div style="font-size:18px;font-weight:900;color:#15803D;font-family:'Nunito',sans-serif;">Mon–Sat</div>
+                <div style="font-size:10px;color:#64748b;font-weight:600;margin-top:2px;">Working Days</div>
+              </div>
+              <div style="flex:1;background:#EFF6FF;border-radius:12px;padding:12px;text-align:center;border:1px solid #BFDBFE;">
+                <div style="font-size:18px;font-weight:900;color:#1D4ED8;font-family:'Nunito',sans-serif;">9–6pm</div>
+                <div style="font-size:10px;color:#64748b;font-weight:600;margin-top:2px;">Hours</div>
+              </div>
+            </div>
+            <div style="font-size:13px;color:#64748b;display:flex;align-items:center;gap:8px;"><span>📞</span><span>+91 99887 76655 · Dr Sharma Clinic</span></div>
+          </div>
+        </div>
+        <div class="bnav">
+          <div class="bni on" onclick="goScreen('s-home','in')"><div class="bni-ic">🏠</div><div class="bni-lb" style="color:#3B82F6;">Home</div></div>
+          <div class="bni" onclick="goScreen('s-booking','in');pnotif('📋','Token Booked!','Your token #25 is confirmed')"><div class="bni-ic">📋</div><div class="bni-lb">Book</div></div>
+          <div class="bni" onclick="goScreen('s-tracker','in')"><div class="bni-ic">📡</div><div class="bni-lb">Track</div></div>
+          <div class="bni" onclick="goScreen('s-history','in')"><div class="bni-ic">📅</div><div class="bni-lb">History</div></div>
+          <div class="bni" onclick="goScreen('s-profile','in')"><div class="bni-ic">👤</div><div class="bni-lb">Profile</div></div>
+        </div>
+      </div>
+
+      <!-- S5: BOOKING CONFIRMED -->
+      <div class="screen" id="s-booking">
+        <div class="sbar" style="background:#F8FAFC;"><span class="sbar-time" style="color:#0f172a;">9:41</span></div>
+        <div class="navrow"><button class="back-btn" onclick="goScreen('s-home','back')">←</button><span class="nav-title">Appointment Confirmed</span></div>
+        <div class="scroll" style="padding:8px 0;">
+          <!-- Token card -->
+          <div style="background:#3B82F6;margin:0 16px;border-radius:22px;padding:24px;text-align:center;position:relative;overflow:hidden;">
+            <div style="position:absolute;top:-20px;right:-20px;width:100px;height:100px;border-radius:50%;background:rgba(255,255,255,0.08);"></div>
+            <div style="position:absolute;bottom:-30px;left:-20px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,0.05);"></div>
+            <div style="font-size:11px;font-weight:800;color:rgba(255,255,255,0.7);letter-spacing:1.5px;text-transform:uppercase;margin-bottom:6px;">Your Token Number</div>
+            <div style="font-family:'Nunito',sans-serif;font-size:72px;font-weight:900;color:#fff;line-height:1;font-variant-numeric:tabular-nums;">#25</div>
+            <div style="font-size:13px;color:rgba(255,255,255,0.75);margin-top:6px;">Dr Sharma Clinic · Today, 17 Mar 2026</div>
+            <div style="margin-top:14px;background:rgba(255,255,255,0.2);border-radius:20px;padding:6px 16px;display:inline-block;font-size:12px;font-weight:700;color:#fff;">✅ Booking Confirmed</div>
+          </div>
+          <!-- Stats -->
+          <div class="stat-row" style="margin-top:14px;">
+            <div class="stat-box"><div class="stat-num" style="color:#3B82F6;" id="bk-ahead">1</div><div class="stat-lbl">Ahead of You</div></div>
+            <div class="stat-box"><div class="stat-num" style="color:#F59E0B;">~5m</div><div class="stat-lbl">Est. Wait</div></div>
+            <div class="stat-box"><div class="stat-num" style="color:#10B981;" id="bk-serving">24</div><div class="stat-lbl">Serving Now</div></div>
+          </div>
+          <!-- Details -->
+          <div class="card" style="margin-top:14px;">
+            <div style="font-size:13px;font-weight:800;color:#0f172a;margin-bottom:12px;">Appointment Details</div>
+            <div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #F8FAFC;"><span style="font-size:13px;color:#64748b;">Patient</span><span style="font-size:13px;font-weight:600;color:#0f172a;">Rahul Deshmukh</span></div>
+            <div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #F8FAFC;"><span style="font-size:13px;color:#64748b;">Token</span><span style="font-size:13px;font-weight:700;color:#3B82F6;">#25</span></div>
+            <div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #F8FAFC;"><span style="font-size:13px;color:#64748b;">Doctor</span><span style="font-size:13px;font-weight:600;color:#0f172a;">Dr. R. Sharma</span></div>
+            <div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #F8FAFC;"><span style="font-size:13px;color:#64748b;">Date</span><span style="font-size:13px;font-weight:600;color:#0f172a;">Today, 17 Mar 2026</span></div>
+            <div style="display:flex;justify-content:space-between;padding:9px 0;"><span style="font-size:13px;color:#64748b;">Status</span><span style="background:#DCFCE7;color:#15803D;border-radius:20px;padding:3px 12px;font-size:11px;font-weight:800;">Confirmed</span></div>
+          </div>
+          <div style="padding:14px 16px 4px;"><button class="btn-green" onclick="goScreen('s-tracker','in')">📡 Track My Queue Live →</button></div>
+          <div class="info-pill"><span style="font-size:18px;">🔔</span><span>You'll be notified 2 patients before your turn. Stay nearby!</span></div>
+          <div style="height:20px;"></div>
+        </div>
+      </div>
+
+      <!-- S6: QUEUE TRACKER -->
+      <div class="screen" id="s-tracker">
+        <div class="sbar" style="background:#0B1120;"><span class="sbar-time" style="color:#fff;">9:41</span><div class="sbar-icons"><div class="live-badge"><div class="live-dot"></div>LIVE</div></div></div>
+        <div class="scroll">
+          <!-- Header -->
+          <div style="background:#0B1120;padding:16px 18px 26px;border-radius:0 0 30px 30px;">
+            <div style="font-size:10px;color:#475569;font-weight:800;text-transform:uppercase;letter-spacing:1px;margin-bottom:4px;">Now Serving</div>
+            <div class="token-big" id="tr-cur">24</div>
+            <div style="font-size:13px;color:#64748b;margin-top:6px;">Your token: <strong style="color:#60A5FA;">#25</strong> — <span id="tr-ahead-text">1 patient ahead</span></div>
+          </div>
+          <!-- Progress -->
+          <div class="progress-wrap" style="margin-top:18px;">
+            <div class="prog-labels"><span class="prog-lbl">Queue Progress</span><strong class="prog-val" id="tr-pct">83%</strong></div>
+            <div class="prog-track"><div class="prog-fill" id="tr-bar" style="width:83%;"></div></div>
+          </div>
+          <!-- Status -->
+          <div class="card" style="margin-top:14px;">
+            <div style="font-size:11px;font-weight:800;color:#94a3b8;letter-spacing:1px;text-transform:uppercase;margin-bottom:12px;">Queue Status</div>
+            <div id="tr-rows"></div>
+          </div>
+          <!-- Refresh -->
+          <div style="padding:14px 16px 0;">
+            <button class="btn-outline" onclick="simRefresh()">↺ &nbsp;Refresh Queue</button>
+          </div>
+          <div class="info-pill"><span style="font-size:18px;">🔔</span><span>Notifications enabled — you'll be alerted 2 patients before your turn</span></div>
+          <!-- Estimated time card -->
+          <div class="card" style="margin-top:14px;margin-bottom:16px;display:flex;align-items:center;gap:14px;">
+            <div style="font-size:32px;">⏱️</div>
+            <div>
+              <div style="font-size:13px;font-weight:700;color:#0f172a;">Estimated Wait Time</div>
+              <div style="font-family:'Nunito',sans-serif;font-size:22px;font-weight:900;color:#F59E0B;" id="tr-est-time">~5 minutes</div>
+              <div style="font-size:11px;color:#94a3b8;margin-top:1px;">Based on avg. 5 min per patient</div>
+            </div>
+          </div>
+        </div>
+        <div class="bnav">
+          <div class="bni" onclick="goScreen('s-home','back')"><div class="bni-ic">🏠</div><div class="bni-lb">Home</div></div>
+          <div class="bni" onclick="goScreen('s-booking','back')"><div class="bni-ic">📋</div><div class="bni-lb">Book</div></div>
+          <div class="bni on"><div class="bni-ic">📡</div><div class="bni-lb" style="color:#3B82F6;">Track</div></div>
+          <div class="bni" onclick="goScreen('s-history','in')"><div class="bni-ic">📅</div><div class="bni-lb">History</div></div>
+          <div class="bni" onclick="goScreen('s-profile','in')"><div class="bni-ic">👤</div><div class="bni-lb">Profile</div></div>
+        </div>
+      </div>
+
+      <!-- S7: HISTORY -->
+      <div class="screen" id="s-history">
+        <div class="sbar" style="background:#F8FAFC;"><span class="sbar-time" style="color:#0f172a;">9:41</span></div>
+        <div class="navrow"><button class="back-btn" onclick="goScreen('s-home','back')">←</button><span class="nav-title">Visit History</span></div>
+        <div class="scroll">
+          <div style="padding:8px 0 4px;">
+            <div class="hist-item" onclick="goScreen('s-booking','in')">
+              <div class="hist-token" style="background:#DCFCE7;"><span style="color:#15803D;">#25</span></div>
+              <div class="hist-info"><div class="hist-clinic">Dr Sharma Clinic</div><div class="hist-date">Today · 17 Mar 2026 · 10:30 AM</div></div>
+              <span class="hist-badge" style="background:#DCFCE7;color:#15803D;">Active</span>
+            </div>
+            <div class="hist-item">
+              <div class="hist-token" style="background:#EFF6FF;"><span style="color:#1D4ED8;">#18</span></div>
+              <div class="hist-info"><div class="hist-clinic">Dr Sharma Clinic</div><div class="hist-date">03 Mar 2026 · 11:15 AM</div></div>
+              <span class="hist-badge" style="background:#EFF6FF;color:#1D4ED8;">Done</span>
+            </div>
+            <div class="hist-item">
+              <div class="hist-token" style="background:#F3F4F6;"><span style="color:#6B7280;">#07</span></div>
+              <div class="hist-info"><div class="hist-clinic">Dr Sharma Clinic</div><div class="hist-date">18 Feb 2026 · 9:45 AM</div></div>
+              <span class="hist-badge" style="background:#F3F4F6;color:#6B7280;">Done</span>
+            </div>
+            <div class="hist-item">
+              <div class="hist-token" style="background:#F3F4F6;"><span style="color:#6B7280;">#32</span></div>
+              <div class="hist-info"><div class="hist-clinic">Dr Sharma Clinic</div><div class="hist-date">05 Jan 2026 · 10:00 AM</div></div>
+              <span class="hist-badge" style="background:#F3F4F6;color:#6B7280;">Done</span>
+            </div>
+            <div class="hist-item">
+              <div class="hist-token" style="background:#FCE7F3;"><span style="color:#9D174D;">#14</span></div>
+              <div class="hist-info"><div class="hist-clinic">Dr Sharma Clinic</div><div class="hist-date">22 Dec 2025 · 2:30 PM</div></div>
+              <span class="hist-badge" style="background:#FCE7F3;color:#9D174D;">Skipped</span>
+            </div>
+          </div>
+          <div style="text-align:center;padding:24px;font-size:12px;color:#94a3b8;">Showing last 5 visits</div>
+        </div>
+        <div class="bnav">
+          <div class="bni" onclick="goScreen('s-home','back')"><div class="bni-ic">🏠</div><div class="bni-lb">Home</div></div>
+          <div class="bni" onclick="goScreen('s-booking','in');pnotif('📋','Token Booked!','Your token #25 is confirmed')"><div class="bni-ic">📋</div><div class="bni-lb">Book</div></div>
+          <div class="bni" onclick="goScreen('s-tracker','in')"><div class="bni-ic">📡</div><div class="bni-lb">Track</div></div>
+          <div class="bni on"><div class="bni-ic">📅</div><div class="bni-lb" style="color:#3B82F6;">History</div></div>
+          <div class="bni" onclick="goScreen('s-profile','in')"><div class="bni-ic">👤</div><div class="bni-lb">Profile</div></div>
+        </div>
+      </div>
+
+      <!-- S8: PROFILE -->
+      <div class="screen" id="s-profile">
+        <div class="sbar" style="background:#0B1120;"><span class="sbar-time" style="color:#fff;">9:41</span></div>
+        <div class="scroll">
+          <div class="profile-header">
+            <div class="avatar-circle">RD</div>
+            <div class="profile-name">Rahul Deshmukh</div>
+            <div class="profile-sub">+91 98765 43210 · Nashik</div>
+            <div style="margin-top:14px;display:flex;gap:10px;">
+              <div style="flex:1;background:rgba(255,255,255,0.1);border-radius:12px;padding:10px;text-align:center;">
+                <div style="font-size:18px;font-weight:900;color:#fff;font-family:'Nunito',sans-serif;">5</div>
+                <div style="font-size:10px;color:#94a3b8;font-weight:600;">Total Visits</div>
+              </div>
+              <div style="flex:1;background:rgba(255,255,255,0.1);border-radius:12px;padding:10px;text-align:center;">
+                <div style="font-size:18px;font-weight:900;color:#10B981;font-family:'Nunito',sans-serif;">4</div>
+                <div style="font-size:10px;color:#94a3b8;font-weight:600;">Completed</div>
+              </div>
+              <div style="flex:1;background:rgba(255,255,255,0.1);border-radius:12px;padding:10px;text-align:center;">
+                <div style="font-size:18px;font-weight:900;color:#F59E0B;font-family:'Nunito',sans-serif;">#25</div>
+                <div style="font-size:10px;color:#94a3b8;font-weight:600;">Active Token</div>
+              </div>
+            </div>
+          </div>
+          <div class="card" style="margin-top:16px;padding:0;overflow:hidden;">
+            <div class="menu-item"><div class="menu-icon" style="background:#EFF6FF;">👤</div><div class="menu-text"><div class="menu-label">Personal Info</div><div class="menu-sub">Name, Phone, Address</div></div><div class="menu-arrow">›</div></div>
+            <div class="menu-item"><div class="menu-icon" style="background:#FEF3C7;">🔔</div><div class="menu-text"><div class="menu-label">Notifications</div><div class="menu-sub">SMS, In-app alerts</div></div><div class="menu-arrow">›</div></div>
+            <div class="menu-item"><div class="menu-icon" style="background:#DCFCE7;">📅</div><div class="menu-text"><div class="menu-label">My Appointments</div><div class="menu-sub">5 total visits</div></div><span class="badge-pill" style="background:#3B82F6;color:#fff;">5</span></div>
+            <div class="menu-item"><div class="menu-icon" style="background:#F3E8FF;">🌐</div><div class="menu-text"><div class="menu-label">Language</div><div class="menu-sub">English · मराठी · हिंदी</div></div><div class="menu-arrow">›</div></div>
+            <div class="menu-item"><div class="menu-icon" style="background:#FEE2E2;">🚪</div><div class="menu-text"><div class="menu-label" style="color:#EF4444;">Logout</div><div class="menu-sub">Signed in as Rahul</div></div><div class="menu-arrow" style="color:#EF4444;">›</div></div>
+          </div>
+          <div style="height:20px;"></div>
+        </div>
+        <div class="bnav">
+          <div class="bni" onclick="goScreen('s-home','back')"><div class="bni-ic">🏠</div><div class="bni-lb">Home</div></div>
+          <div class="bni" onclick="goScreen('s-booking','in');pnotif('📋','Token Booked!','Your token #25 is confirmed')"><div class="bni-ic">📋</div><div class="bni-lb">Book</div></div>
+          <div class="bni" onclick="goScreen('s-tracker','in')"><div class="bni-ic">📡</div><div class="bni-lb">Track</div></div>
+          <div class="bni" onclick="goScreen('s-history','in')"><div class="bni-ic">📅</div><div class="bni-lb">History</div></div>
+          <div class="bni on"><div class="bni-ic">👤</div><div class="bni-lb" style="color:#3B82F6;">Profile</div></div>
+        </div>
+      </div>
+
+    </div><!-- /device -->
+  </div><!-- /phone-wrap -->
+</div><!-- /patient-panel -->
+
+<!-- ══════════════════════ DOCTOR DASHBOARD ══════════════════════ -->
+<div class="doc-panel" id="doc-panel">
+  <div class="doc-notif-tray" id="d-notif"></div>
+  <div class="doc-shell">
+    <!-- Top bar -->
+    <div class="doc-topbar">
+      <div class="doc-logo"><div class="doc-logo-dot"></div>Smart<span>Clinic</span>&nbsp;Queue</div>
+      <div class="doc-clinic-lbl">Dr Sharma Clinic · Nashik</div>
+      <div class="doc-tb-right">
+        <div class="clock-pill" id="doc-clock" style="font-size:11px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);color:#475569;">9:41 AM</div>
+        <div class="notif-btn" id="doc-notif-bell">🔔<div class="notif-dot"></div></div>
+        <div class="doc-avatar">DS</div>
+      </div>
+    </div>
+    <div class="doc-body">
+      <!-- Sidebar -->
+      <div class="doc-sidebar">
+        <div class="doc-nav-group">
+          <div class="doc-nav-lbl">Main</div>
+          <div class="doc-si on" onclick="docNav('dash',this)"><span class="doc-si-ic">📊</span>Dashboard</div>
+          <div class="doc-si" onclick="docNav('queue',this)"><span class="doc-si-ic">📋</span>Queue List<span class="doc-si-badge" id="sb-queue-cnt">6</span></div>
+          <div class="doc-si" onclick="docNav('analytics',this)"><span class="doc-si-ic">📈</span>Analytics</div>
+        </div>
+        <div class="doc-nav-group">
+          <div class="doc-nav-lbl">Manage</div>
+          <div class="doc-si" onclick="docNav('settings',this)"><span class="doc-si-ic">⚙️</span>Settings</div>
+        </div>
+        <div class="doc-user-card">
+          <div class="doc-user-name">DR. R. SHARMA</div>
+          <div class="doc-user-role">General Physician</div>
+          <div style="margin-top:8px;display:flex;align-items:center;gap:5px;"><div style="width:7px;height:7px;border-radius:50%;background:#10B981;"></div><span style="font-size:10px;color:#64748b;font-weight:600;">On duty</span></div>
+        </div>
+      </div>
+
+      <!-- Main area -->
+      <div class="doc-main">
+
+        <!-- ── DASHBOARD VIEW ── -->
+        <div class="doc-view active" id="v-dash">
+          <div class="doc-section-title" style="margin-bottom:14px;">Today's Overview <span id="dash-date">17 Mar 2026</span></div>
+          <div class="serving-card">
+            <div class="sc-left">
+              <div class="sc-label">Now Serving</div>
+              <div class="sc-token" id="d-serving">24</div>
+              <div class="sc-name" id="d-serving-name">Priya Kulkarni</div>
+              <div class="sc-sub">Avg: 5 min per patient · started 10:28 AM</div>
+            </div>
+            <div class="sc-actions">
+              <button class="btn-call" onclick="callNext()">📣 Call Next Patient</button>
+              <button class="btn-skip" onclick="skipPat()">⏭ Skip Patient</button>
+            </div>
+          </div>
+          <div class="doc-stats-grid">
+            <div class="dstat"><div class="dstat-num" style="color:#3B82F6;" id="d-waiting">6</div><div class="dstat-lbl">Waiting</div></div>
+            <div class="dstat"><div class="dstat-num" style="color:#10B981;" id="d-done">18</div><div class="dstat-lbl">Done Today</div></div>
+            <div class="dstat"><div class="dstat-num" style="color:#F59E0B;">~5m</div><div class="dstat-lbl">Avg Time</div></div>
+            <div class="dstat"><div class="dstat-num" style="color:#8B5CF6;" id="d-total">24</div><div class="dstat-lbl">Total Tokens</div></div>
+          </div>
+          <div class="doc-section-title">Up Next <span>Next 5 patients</span></div>
+          <div class="next-cards-row" id="d-next-cards"></div>
+          <div class="doc-section-title">Queue <span id="d-q-count">6 patients</span></div>
+          <div class="qtbl-wrap">
+            <table class="qtbl">
+              <thead><tr><th style="width:70px;">Token</th><th>Patient Name</th><th style="width:80px;">Status</th><th style="width:50px;">Wait</th><th style="width:110px;">Actions</th></tr></thead>
+              <tbody id="d-table"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- ── QUEUE LIST VIEW ── -->
+        <div class="doc-view" id="v-queue">
+          <div class="doc-section-title" style="margin-bottom:14px;">Full Queue <span id="ql-count">6 in queue</span></div>
+          <div class="filter-tabs" id="filter-tabs">
+            <div class="ftab on" onclick="filterQueue('all',this)">All</div>
+            <div class="ftab" onclick="filterQueue('waiting',this)">Waiting</div>
+            <div class="ftab" onclick="filterQueue('next',this)">Next Up</div>
+            <div class="ftab" onclick="filterQueue('done',this)">Done</div>
+          </div>
+          <div class="qtbl-wrap">
+            <table class="qtbl">
+              <thead><tr><th style="width:70px;">Token</th><th>Patient</th><th style="width:80px;">Status</th><th style="width:60px;">Wait</th><th style="width:130px;">Actions</th></tr></thead>
+              <tbody id="ql-table"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- ── ANALYTICS VIEW ── -->
+        <div class="doc-view" id="v-analytics">
+          <div class="doc-section-title" style="margin-bottom:14px;">Analytics <span>Today · 17 Mar 2026</span></div>
+          <!-- Weekly chart -->
+          <div class="analytic-card" style="margin-bottom:12px;">
+            <div style="font-size:12px;font-weight:800;color:#0f172a;margin-bottom:14px;">Patients This Week</div>
+            <div class="chart-bar-wrap" id="week-chart"></div>
+          </div>
+          <!-- Stats -->
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
+            <div class="analytic-card" style="margin-bottom:0;">
+              <div style="font-size:11px;color:#64748b;font-weight:600;margin-bottom:4px;">Today's Patients</div>
+              <div style="font-family:'Nunito',sans-serif;font-size:32px;font-weight:900;color:#3B82F6;" id="an-today">24</div>
+            </div>
+            <div class="analytic-card" style="margin-bottom:0;">
+              <div style="font-size:11px;color:#64748b;font-weight:600;margin-bottom:4px;">Avg Wait Time</div>
+              <div style="font-family:'Nunito',sans-serif;font-size:32px;font-weight:900;color:#10B981;">4.8m</div>
+            </div>
+            <div class="analytic-card" style="margin-bottom:0;">
+              <div style="font-size:11px;color:#64748b;font-weight:600;margin-bottom:4px;">Patients Skipped</div>
+              <div style="font-family:'Nunito',sans-serif;font-size:32px;font-weight:900;color:#F59E0B;">2</div>
+            </div>
+            <div class="analytic-card" style="margin-bottom:0;">
+              <div style="font-size:11px;color:#64748b;font-weight:600;margin-bottom:4px;">Peak Hour</div>
+              <div style="font-family:'Nunito',sans-serif;font-size:28px;font-weight:900;color:#8B5CF6;">10–11am</div>
+            </div>
+          </div>
+          <!-- Details -->
+          <div class="analytic-card">
+            <div style="font-size:12px;font-weight:800;color:#0f172a;margin-bottom:12px;">Session Summary</div>
+            <div class="analytic-row"><span class="analytic-key">Clinic Opens</span><span class="analytic-val">9:00 AM</span></div>
+            <div class="analytic-row"><span class="analytic-key">First Patient</span><span class="analytic-val">9:07 AM (Token #1)</span></div>
+            <div class="analytic-row"><span class="analytic-key">Currently Serving</span><span class="analytic-val" id="an-serving">#24</span></div>
+            <div class="analytic-row"><span class="analytic-key">Remaining</span><span class="analytic-val" id="an-remain">6 patients</span></div>
+            <div class="analytic-row"><span class="analytic-key">Est. Finish</span><span class="analytic-val">~12:30 PM</span></div>
+            <div class="analytic-row"><span class="analytic-key">Patient Rating</span><span class="analytic-val"><span class="rating-stars">★★★★★</span> 4.8</span></div>
+          </div>
+        </div>
+
+        <!-- ── SETTINGS VIEW ── -->
+        <div class="doc-view" id="v-settings">
+          <div class="doc-section-title" style="margin-bottom:14px;">Settings</div>
+          <div style="font-size:11px;font-weight:800;color:#94a3b8;letter-spacing:1px;text-transform:uppercase;margin-bottom:8px;">Notifications</div>
+          <div class="settings-section">
+            <div class="settings-item"><div class="settings-icon" style="background:#EFF6FF;">📱</div><div class="settings-text"><div class="settings-label">Patient SMS Alerts</div><div class="settings-sub">Notify patients when called</div></div><button class="toggle on" onclick="toggleBtn(this)"></button></div>
+            <div class="settings-item"><div class="settings-icon" style="background:#FEF3C7;">🔔</div><div class="settings-text"><div class="settings-label">2-Before Alert</div><div class="settings-sub">Alert 2 patients before turn</div></div><button class="toggle on" onclick="toggleBtn(this)"></button></div>
+            <div class="settings-item"><div class="settings-icon" style="background:#DCFCE7;">📊</div><div class="settings-text"><div class="settings-label">Daily Report</div><div class="settings-sub">End-of-day summary email</div></div><button class="toggle" onclick="toggleBtn(this)"></button></div>
+          </div>
+          <div style="font-size:11px;font-weight:800;color:#94a3b8;letter-spacing:1px;text-transform:uppercase;margin-bottom:8px;margin-top:14px;">Clinic</div>
+          <div class="settings-section">
+            <div class="settings-item"><div class="settings-icon" style="background:#F3E8FF;">🏥</div><div class="settings-text"><div class="settings-label">Clinic Name</div><div class="settings-sub">Dr Sharma Clinic</div></div><div style="font-size:12px;color:#3B82F6;font-weight:600;cursor:pointer;">Edit</div></div>
+            <div class="settings-item"><div class="settings-icon" style="background:#FEE2E2;">⏰</div><div class="settings-text"><div class="settings-label">Working Hours</div><div class="settings-sub">Mon–Sat · 9:00am – 6:00pm</div></div><div style="font-size:12px;color:#3B82F6;font-weight:600;cursor:pointer;">Edit</div></div>
+            <div class="settings-item"><div class="settings-icon" style="background:#F0FDF4;">🌐</div><div class="settings-text"><div class="settings-label">Language</div><div class="settings-sub">English</div></div><div style="font-size:12px;color:#3B82F6;font-weight:600;cursor:pointer;">Change</div></div>
+          </div>
+          <div style="font-size:11px;font-weight:800;color:#94a3b8;letter-spacing:1px;text-transform:uppercase;margin-bottom:8px;margin-top:14px;">Queue Control</div>
+          <div class="settings-section">
+            <div class="settings-item"><div class="settings-icon" style="background:#FEF3C7;">🔢</div><div class="settings-text"><div class="settings-label">Auto Token Reset</div><div class="settings-sub">Reset at midnight daily</div></div><button class="toggle on" onclick="toggleBtn(this)"></button></div>
+            <div class="settings-item"><div class="settings-icon" style="background:#EFF6FF;">⏭</div><div class="settings-text"><div class="settings-label">Allow Skip</div><div class="settings-sub">Doctor can skip patients</div></div><button class="toggle on" onclick="toggleBtn(this)"></button></div>
+          </div>
+        </div>
+
+      </div><!-- /doc-main -->
+    </div><!-- /doc-body -->
+  </div><!-- /doc-shell -->
+</div><!-- /doc-panel -->
+
+<script>
+// ── STATE ──
+var S = {
+  current: 24,
+  myToken: 25,
+  queue: [
+    {t:25,n:'Rahul Deshmukh'},
+    {t:26,n:'Sneha Patil'},
+    {t:27,n:'Amit Joshi'},
+    {t:28,n:'Priya Kulkarni'},
+    {t:29,n:'Ramesh Yadav'},
+    {t:30,n:'Anjali Mehta'}
+  ],
+  done: 18,
+  doneList: []
+};
+
+// ── CLOCK ──
+function updateClock(){
+  var now = new Date();
+  var h = now.getHours(), m = now.getMinutes();
+  var ampm = h >= 12 ? 'PM' : 'AM';
+  h = h % 12 || 12;
+  var ts = h + ':' + (m < 10 ? '0' : '') + m + ' ' + ampm;
+  var ts2 = h + ':' + (m < 10 ? '0' : '') + m;
+  ['top-clock','doc-clock'].forEach(function(id){var el=document.getElementById(id);if(el)el.textContent=ts;});
+  ['sbar-time-w','sbar-time-l','sbar-home'].forEach(function(id){var el=document.getElementById(id);if(el)el.textContent=ts2;});
+  var dateStr = now.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});
+  var dd=document.getElementById('dash-date');if(dd)dd.textContent=dateStr;
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ── MODE ──
+function setMode(m) {
+  document.querySelectorAll('.mode-btn').forEach(function(b,i){b.classList.toggle('active',(i===0&&m==='patient')||(i===1&&m==='doctor'));});
+  document.getElementById('patient-panel').style.display = m==='patient' ? 'flex' : 'none';
+  var dp = document.getElementById('doc-panel');
+  dp.classList.toggle('active', m==='doctor');
+  if(m==='doctor') { renderDoctor(); renderAnalytics(); }
+}
+
+// ── SCREEN NAVIGATION ──
+function goScreen(id, dir) {
+  var old = document.querySelector('.screen.active');
+  if(old) old.classList.remove('active');
+  var el = document.getElementById(id);
+  el.classList.add('active');
+  el.classList.remove('slide-in','slide-back');
+  void el.offsetWidth;
+  el.classList.add(dir==='in' ? 'slide-in' : 'slide-back');
+  if(id==='s-tracker') renderTracker();
+  if(id==='s-home') renderHome();
+  if(id==='s-booking') renderBooking();
+}
+
+// ── PATIENT NOTIFICATIONS ──
+function pnotif(icon, title, body) {
+  var c = document.getElementById('p-notif');
+  var n = document.createElement('div');
+  n.className = 'notif';
+  n.innerHTML = '<div class="notif-ico">'+icon+'</div><div><div class="notif-app">Smart Clinic Queue</div><div class="notif-title">'+title+'</div><div class="notif-body">'+body+'</div></div>';
+  c.appendChild(n);
+  setTimeout(function(){n.classList.add('show');}, 60);
+  setTimeout(function(){n.classList.remove('show');setTimeout(function(){n.remove();},400);}, 3800);
+}
+
+// ── DOCTOR NOTIFICATIONS ──
+function dnotif(icon, title, body) {
+  var c = document.getElementById('d-notif');
+  var n = document.createElement('div');
+  n.className = 'doc-notif';
+  n.innerHTML = '<div class="dn-ico">'+icon+'</div><div><div class="dn-app">Doctor · Smart Clinic</div><div class="dn-title">'+title+'</div><div class="dn-body">'+body+'</div></div>';
+  c.appendChild(n);
+  setTimeout(function(){n.classList.add('show');},60);
+  setTimeout(function(){n.classList.remove('show');setTimeout(function(){n.remove();},400);},4500);
+}
+
+// ── OTP ──
+function chkPhone() {
+  var v = document.getElementById('ph-input').value;
+  var b = document.getElementById('send-otp-btn');
+  b.disabled = v.length < 10;
+}
+function otpMove(el, nid) {
+  if(el.value.length===1){el.classList.add('filled');var n=document.getElementById(nid);if(n)n.focus();}
+}
+function otpDone(el) {
+  if(el.value.length===1){
+    el.classList.add('filled');
+    var all=['otp1','otp2','otp3','otp4'].map(function(id){return document.getElementById(id).value;}).join('');
+    document.getElementById('verify-btn').disabled = all.length < 4;
+  }
+}
+function doVerify() {
+  var all=['otp1','otp2','otp3','otp4'].map(function(id){return document.getElementById(id).value;}).join('');
+  if(all==='1234'){goScreen('s-home','in');pnotif('✅','Login Successful','Welcome back, Rahul Deshmukh');}
+  else{pnotif('❌','Wrong OTP','Demo OTP is 1 2 3 4');}
+}
+
+// ── RENDER HOME ──
+function renderHome() {
+  var el = document.getElementById('h-cur'); if(el) el.textContent = S.current;
+  var el2 = document.getElementById('h-wait'); if(el2) el2.textContent = S.queue.length;
+  var wm = document.getElementById('h-wait-min');
+  if(wm) wm.textContent = S.queue.length===0 ? 'No wait' : '~'+Math.max(1,Math.round(S.queue.length/2))+'m';
+  var tc = document.getElementById('h-tokens');
+  if(!tc) return;
+  tc.innerHTML = '';
+  S.queue.slice(0,6).forEach(function(p) {
+    var isMe = p.t===S.myToken, isAh = p.t===S.current;
+    var bg = isAh?'#3B82F6':isMe?'#EFF6FF':'#F1F5F9';
+    var fg = isAh?'#fff':isMe?'#3B82F6':'#94a3b8';
+    var d = document.createElement('div');
+    d.style.cssText='width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;background:'+bg+';color:'+fg+';flex-shrink:0;font-variant-numeric:tabular-nums;font-family:Nunito,sans-serif;';
+    d.textContent = p.t;
+    tc.appendChild(d);
+  });
+  if(S.queue.length===0){tc.innerHTML='<div style="font-size:13px;color:#94a3b8;font-weight:600;">Queue is empty</div>';}
+}
+
+// ── RENDER BOOKING ──
+function renderBooking() {
+  var ahead = Math.max(0, S.queue.findIndex(function(p){return p.t===S.myToken;}));
+  var ba = document.getElementById('bk-ahead'); if(ba) ba.textContent = ahead;
+  var bs = document.getElementById('bk-serving'); if(bs) bs.textContent = S.current;
+}
+
+// ── RENDER TRACKER ──
+function renderTracker() {
+  var ahead = Math.max(0, S.queue.findIndex(function(p){return p.t===S.myToken;}));
+  var inQ = S.queue.length;
+  var el = document.getElementById('tr-cur'); if(el) el.textContent = S.current;
+  var ath = document.getElementById('tr-ahead-text');
+  if(ath) ath.textContent = ahead===0 ? "You're Next!" : ahead+' patient'+(ahead>1?'s':'')+' ahead';
+  var total = S.done + inQ + 1;
+  var pct = Math.min(100, Math.round((S.done / total) * 100));
+  var pe = document.getElementById('tr-pct'); if(pe) pe.textContent = pct+'%';
+  var pb = document.getElementById('tr-bar'); if(pb) pb.style.width = pct+'%';
+  var est = document.getElementById('tr-est-time');
+  if(est) est.textContent = ahead===0 ? "You're Next!" : '~'+Math.max(1,ahead*5)+' minutes';
+  var rows = document.getElementById('tr-rows');
+  if(!rows) return;
+  rows.innerHTML = '';
+  S.queue.forEach(function(p) {
+    var isMe = p.t===S.myToken, isAh = p.t<S.myToken;
+    var bg = isMe?'#3B82F6':isAh?'#FEF3C7':'#F1F5F9';
+    var fg = isMe?'#fff':isAh?'#D97706':'#94a3b8';
+    var status = isMe?'<span style="font-size:11px;font-weight:800;color:#3B82F6;">My Token</span>':isAh?'<span style="font-size:11px;font-weight:700;color:#F59E0B;">Ahead</span>':'<span style="font-size:11px;color:#94a3b8;">After you</span>';
+    var d = document.createElement('div');
+    d.className = 'q-row';
+    d.innerHTML = '<div class="q-num" style="background:'+bg+';color:'+fg+'">'+p.t+'</div><div class="q-info"><div class="q-name">'+p.n+(isMe?' <span style="font-size:11px;background:#EFF6FF;color:#3B82F6;border-radius:20px;padding:2px 8px;font-weight:700;">You</span>':'')+'</div><div class="q-sub">'+(isAh?'Ahead of you':isMe?'Your position':'After you')+'</div></div>'+status;
+    rows.appendChild(d);
+  });
+  if(S.queue.length===0){rows.innerHTML='<div style="text-align:center;padding:20px;font-size:13px;color:#94a3b8;">Queue is empty — your turn is next!</div>';}
+}
+
+// ── REFRESH (patient) ──
+function simRefresh() {
+  if(S.queue.length===0) { pnotif('✅',"Queue Complete","All patients have been seen"); return; }
+  S.current = Math.min(S.current+1, S.myToken+2);
+  S.done++;
+  S.queue = S.queue.filter(function(p){return p.t > S.current-1;});
+  var ahead = S.queue.findIndex(function(p){return p.t===S.myToken;});
+  if(ahead===1) pnotif('🔔','Almost Your Turn!','1 patient left before token #'+S.myToken);
+  if(ahead===2) pnotif('🔔','Getting Close!','2 patients left before token #'+S.myToken);
+  if(S.current>=S.myToken) pnotif('🎉',"It's Your Turn!",'Please proceed to Dr Sharma\'s cabin now');
+  renderTracker();
+  renderHome();
+  renderBooking();
+}
+
+// ── DOCTOR RENDER ──
+function renderDoctor() {
+  var ds=document.getElementById('d-serving');if(ds)ds.textContent=S.current;
+  var dw=document.getElementById('d-waiting');if(dw)dw.textContent=S.queue.length;
+  var dd=document.getElementById('d-done');if(dd)dd.textContent=S.done;
+  var dt=document.getElementById('d-total');if(dt)dt.textContent=S.done+S.queue.length+(S.queue.length>0?0:1);
+  var qc=document.getElementById('d-q-count');if(qc)qc.textContent=S.queue.length+' patient'+(S.queue.length!==1?'s':'');
+  var sb=document.getElementById('sb-queue-cnt');if(sb)sb.textContent=S.queue.length;
+  // Next cards
+  var nc=document.getElementById('d-next-cards');
+  if(nc){nc.innerHTML='';S.queue.slice(0,5).forEach(function(p,i){var c=document.createElement('div');c.className='nc'+(i===0?' next':'');c.innerHTML=(i===0?'<div class="nc-top-badge">NEXT UP</div>':'')+'<div class="nc-num">#'+p.t+'</div><div class="nc-name">'+p.n.split(' ')[0]+'</div>';nc.appendChild(c);});}
+  if(nc&&S.queue.length===0){nc.innerHTML='<div style="font-size:13px;color:#94a3b8;padding:12px;">No patients in queue</div>';}
+  // Table
+  var tbody=document.getElementById('d-table');
+  if(tbody){tbody.innerHTML='';S.queue.forEach(function(p,i){var wait=(i+1)*5;var tr=document.createElement('tr');tr.innerHTML='<td class="tok">#'+p.t+'</td><td style="font-size:13px;font-weight:600;">'+p.n+'</td><td><span class="tstatus '+(i===0?'next':'wait')+'">'+(i===0?'Next Up':'Waiting')+'</span></td><td style="font-size:12px;color:#64748b;font-weight:600;">~'+wait+'m</td><td><button class="btn-sm blue" onclick="callNext()" style="margin-right:4px;">'+(i===0?'Call':'→')+'</button><button class="btn-sm gray" onclick="skipSpecific('+p.t+')">Skip</button></td>';tbody.appendChild(tr);});}
+  // Queue list view too
+  renderQueueList('all');
+  // Analytics sync
+  var as=document.getElementById('an-serving');if(as)as.textContent='#'+S.current;
+  var ar=document.getElementById('an-remain');if(ar)ar.textContent=S.queue.length+' patient'+(S.queue.length!==1?'s':'');
+  var at=document.getElementById('an-today');if(at)at.textContent=S.done+S.queue.length;
+}
+
+function renderQueueList(filter) {
+  var ql = document.getElementById('ql-table');
+  var qlc = document.getElementById('ql-count');
+  if(!ql) return;
+  var data = [];
+  var activeQ = S.queue.map(function(p,i){return {t:p.t,n:p.n,status:i===0?'next':'wait',wait:(i+1)*5};});
+  var doneQ = S.doneList.map(function(p){return {t:p.t,n:p.n,status:'done',wait:0};});
+  if(filter==='all') data = activeQ.concat(doneQ);
+  else if(filter==='waiting') data = activeQ.filter(function(p){return p.status==='wait';});
+  else if(filter==='next') data = activeQ.filter(function(p){return p.status==='next';});
+  else if(filter==='done') data = doneQ;
+  if(qlc) qlc.textContent = data.length + ' patient' + (data.length!==1?'s':'');
+  ql.innerHTML='';
+  data.forEach(function(p){
+    var tr=document.createElement('tr');
+    var statusHtml='<span class="tstatus '+p.status+'">'+(p.status==='next'?'Next Up':p.status==='done'?'Done':'Waiting')+'</span>';
+    var actHtml = p.status!=='done'?'<button class="btn-sm blue" onclick="callNext()" style="margin-right:4px;">Call</button><button class="btn-sm gray" onclick="skipSpecific('+p.t+')">Skip</button>':'<span style="font-size:11px;color:#94a3b8;">Completed</span>';
+    tr.innerHTML='<td class="tok">#'+p.t+'</td><td style="font-size:13px;font-weight:600;">'+p.n+'</td><td>'+statusHtml+'</td><td style="font-size:12px;color:#64748b;font-weight:600;">'+(p.wait>0?'~'+p.wait+'m':'—')+'</td><td>'+actHtml+'</td>';
+    ql.appendChild(tr);
+  });
+  if(data.length===0){ql.innerHTML='<tr><td colspan="5" style="text-align:center;padding:20px;font-size:13px;color:#94a3b8;">No patients in this category</td></tr>';}
+}
+
+function filterQueue(f, el) {
+  document.querySelectorAll('.ftab').forEach(function(t){t.classList.remove('on');});
+  el.classList.add('on');
+  renderQueueList(f);
+}
+
+function renderAnalytics() {
+  var days=['Mon','Tue','Wed','Thu','Fri','Sat'];
+  var vals=[18,22,30,25,28,S.done+S.queue.length];
+  var maxV=Math.max.apply(null,vals);
+  var wc=document.getElementById('week-chart');
+  if(!wc)return;
+  wc.innerHTML='';
+  days.forEach(function(day,i){
+    var pct=Math.round((vals[i]/maxV)*100);
+    var isToday=i===5;
+    var col=document.createElement('div');
+    col.className='chart-bar-col';
+    col.innerHTML='<div class="chart-bar-val">'+vals[i]+'</div><div class="chart-bar'+(isToday?'':' light')+'" style="height:'+pct+'%;"></div><div class="chart-bar-lbl">'+day+'</div>';
+    wc.appendChild(col);
+  });
+}
+
+// ── CALL NEXT ──
+function callNext() {
+  if(S.queue.length===0){dnotif('✅','Queue Complete','All patients have been attended');return;}
+  var next = S.queue.shift();
+  S.doneList.push({t:S.current,n:'Previous Patient'});
+  S.current = next.t;
+  S.done++;
+  var sn=document.getElementById('d-serving-name');if(sn)sn.textContent=next.n;
+  var db=document.getElementById('doc-notif-bell');if(db)db.textContent='🔔';
+  dnotif('📣','Patient Called!','Now serving token #'+S.current+' — '+next.n);
+  var ahead = S.queue.findIndex(function(p){return p.t===S.myToken;});
+  if(ahead===1) setTimeout(function(){dnotif('📱','Patient Alerted','Rahul Deshmukh (token #'+S.myToken+') — notified: "1 ahead"');},1500);
+  if(S.current===S.myToken||S.current===S.myToken-1) {
+    setTimeout(function(){pnotif('🎉',"It's Your Turn!",'Please go to Dr Sharma\'s cabin now');},800);
+  }
+  renderDoctor();
+  renderHome();
+  renderTracker();
+  renderBooking();
+}
+
+// ── SKIP ──
+function skipPat() {
+  if(S.queue.length<2){dnotif('⚠️','Cannot Skip','Only one patient remaining');return;}
+  var sk=S.queue.shift();S.queue.push(sk);
+  dnotif('⏭','Patient Skipped','Token #'+sk.t+' ('+sk.n+') moved to end of queue');
+  renderDoctor();
+}
+function skipSpecific(tok) {
+  var idx=S.queue.findIndex(function(p){return p.t===tok;});
+  if(idx<0||S.queue.length<2)return;
+  var sk=S.queue.splice(idx,1)[0];S.queue.push(sk);
+  dnotif('⏭','Patient Skipped','Token #'+sk.t+' moved to end of queue');
+  renderDoctor();
+}
+
+// ── DOC NAV ──
+function docNav(view, el) {
+  document.querySelectorAll('.doc-si').forEach(function(s){s.classList.remove('on');});
+  el.classList.add('on');
+  document.querySelectorAll('.doc-view').forEach(function(v){v.classList.remove('active');});
+  var target = document.getElementById('v-'+view);
+  if(target) target.classList.add('active');
+  if(view==='analytics') renderAnalytics();
+  if(view==='queue') renderQueueList('all');
+}
+
+// ── TOGGLE ──
+function toggleBtn(el){el.classList.toggle('on');}
+
+// ── INIT ──
+renderHome();
+renderTracker();
+renderDoctor();
+renderAnalytics();
+</script>
+</body>
+</html>
